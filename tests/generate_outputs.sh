@@ -96,3 +96,6 @@ fi
 "${BGPQ4_PATH}" "${TEST_AS_SET_DB}::${TEST_AS_SET}" > "${OUT_DIR}/${TEST_AS_SET}-scoped-${TEST_AS_SET_DB}.txt"
 # Limit AS-SET using IRR prefix notation to invalid source:
 "${BGPQ4_PATH}" "${TEST_AS_SET_INVALID_DB}::${TEST_AS_SET}" > "${OUT_DIR}/${TEST_AS_SET}-scoped-${TEST_AS_SET_INVALID_DB}.txt"
+
+# Test Juniper route-filter extra match conditions (-M) with escape sequences:
+"${BGPQ4_PATH}" -4 -J -E -M 'community blackhole;\n    protocol bgp' "AS${TEST_ASN}" > "${OUT_DIR}/junos-match--4.txt"
