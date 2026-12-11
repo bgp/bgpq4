@@ -24,6 +24,7 @@
  * SUCH DAMAGE.
  */
 
+#include <err.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,7 +42,8 @@ sx_slentry_new(char *t)
 
 	memset(e, 0, sizeof(struct slentry));
 
-	e->text = strdup(t);
+	if ((e->text = strdup(t)) == NULL)
+		err(1, NULL);
 
 	return e;
 }
@@ -56,7 +58,8 @@ sx_tentry_new(char *t)
 
 	memset(te, 0, sizeof(struct sx_tentry));
 
-	te->text = strdup(t);
+	if ((te->text = strdup(t)) == NULL)
+		err(1, NULL);
 
 	return te;
 }
