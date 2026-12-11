@@ -550,7 +550,8 @@ request_alloc(char *request, int (*callback)(char *, struct bgpq_expander *,
 		return NULL;
 
 	memset(bp, 0, sizeof(struct request));
-	bp->request = strdup(request);
+	if ((bp->request = strdup(request)) == NULL)
+		err(1, NULL);
 	bp->offset = 0;
 	bp->size = strlen(bp->request);
 	bp->callback = callback;
@@ -1075,7 +1076,7 @@ bgpq_expand(struct bgpq_expander *b)
 	struct addrinfo 	 hints, *res = NULL, *rp;
 	struct linger		 sl;
 	struct asn_entry	*asne;
-	int			 fd = -1, err, ret, aquery = 0, nodelay = 1;
+	int			 fd = -1, error, ret, aquery = 0, nodelay = 1;
 	int			 slen;
 
 	sl.l_onoff = 1;
@@ -1085,11 +1086,11 @@ bgpq_expand(struct bgpq_expander *b)
 
 	hints.ai_socktype = SOCK_STREAM;
 
-	err=getaddrinfo(b->server, b->port, &hints, &res);
+	error = getaddrinfo(b->server, b->port, &hints, &res);
 
-	if (err) {
+	if (error) {
 		sx_report(SX_ERROR,"Unable to resolve %s: %s\n", b->server,
-		    gai_strerror(err));
+		    gai_strerror(error));
 		exit(1);
 	}
 
@@ -1109,8 +1110,8 @@ bgpq_expand(struct bgpq_expander *b)
 			close(fd);
 			exit(1);
 		}
-		err = connect(fd, rp->ai_addr, rp->ai_addrlen);
-		if (err) {
+		error = connect(fd, rp->ai_addr, rp->ai_addrlen);
+		if (error) {
 			close(fd);
 			fd = -1;
 			continue;
@@ -1199,10 +1200,12 @@ bgpq_expand(struct bgpq_expander *b)
 	}
 
 	if (b->sources && b->sources[0] != 0) {
-		b->defaultsources = strdup(b->sources);
+		if ((b->defaultsources = strdup(b->sources)) == NULL)
+			err(1, NULL);
 	} else if (b->usesource) {
 		if (b->sources && b->sources[0] != 0) {
-			b->defaultsources = strdup(b->sources);
+			if ((b->defaultsources = strdup(b->sources)) == NULL)
+				err(1, NULL);
 		} else {
 			b->defaultsources = bgpq_get_irrd_sources(b->fd);
 		}

@@ -33,6 +33,7 @@
 #include <sys/socket.h>
 
 #include <ctype.h>
+#include <err.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -358,7 +359,8 @@ main(int argc, char* argv[])
 	case 'M':
 		{
 			char	*mc, *md;
-			expander.match = strdup(optarg);
+			if ((expander.match = strdup(optarg)) == NULL)
+				err(1, NULL);
 			mc = md = expander.match;
 			while (*mc) {
 				if (*mc == '\\') {
