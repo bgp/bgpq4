@@ -544,7 +544,8 @@ request_alloc(char *request, int (*callback)(char *, struct bgpq_expander *,
 		return NULL;
 
 	memset(bp, 0, sizeof(struct request));
-	bp->request = strdup(request);
+	if ((bp->request = strdup(request)) == NULL)
+		err(1, NULL);
 	bp->offset = 0;
 	bp->size = strlen(bp->request);
 	bp->callback = callback;
@@ -1193,10 +1194,20 @@ bgpq_expand(struct bgpq_expander *b)
 	}
 
 	if (b->sources && b->sources[0] != 0) {
-		b->defaultsources = strdup(b->sources);
+		if ((b->defaultsources = strdup(b->sources)) == NULL) {
+			sx_report(SX_ERROR, "Unable to duplicate sources "
+			    "string: %s\n", strerror(errno));
+			close(fd);
+			exit(1);
+		}
 	} else if (b->usesource) {
 		if (b->sources && b->sources[0] != 0) {
-			b->defaultsources = strdup(b->sources);
+			if ((b->defaultsources = strdup(b->sources)) == NULL) {
+				sx_report(SX_ERROR, "Unable to duplicate "
+				    "sources string: %s\n", strerror(errno));
+				close(fd);
+				exit(1);
+			}
 		} else {
 			b->defaultsources = bgpq_get_irrd_sources(b->fd);
 		}
