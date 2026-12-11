@@ -364,7 +364,7 @@ main(int argc, char* argv[])
 			mc = md = expander.match;
 			while (*mc) {
 				if (*mc == '\\') {
-					if (*(mc + 1) == '\n') {
+					if (*(mc + 1) == 'n') {
 						*md = '\n';
 						md++;
 						mc += 2;
@@ -382,10 +382,10 @@ main(int argc, char* argv[])
 						mc += 2;
 					} else {
 						sx_report(SX_FATAL, "Unsupported"
-						    " escape \%c (0x%2.2x) in "
+						    " escape \\%c (0x%2.2x) in "
 						    "'%s'\n",
-						    isprint(*mc) ? *mc : 20,
-						    *mc, optarg);
+						    isprint((unsigned char)*(mc + 1)) ? *(mc + 1) : 0x20,
+						    (unsigned char)*(mc + 1), optarg);
 						exit(1);
 					}
 				} else {
