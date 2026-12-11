@@ -214,7 +214,12 @@ bgpq_expander_add_as(struct bgpq_expander *b, char *as, char *source)
 		err(1, NULL);
 
 	asne->asn = asno;
-	asne->source = source ? strdup(source) : NULL;
+	if (source) {
+		if ((asne->source = strdup(source)) == NULL)
+			err(1, NULL);
+	} else {
+		asne->source = NULL;
+	}
 	RB_INSERT(asn_tree, &b->asnlist, asne);
 
 	return 1;
