@@ -541,4 +541,4 @@ Users and interested parties can subscribe to the BGPQ4 mailing list bgpq4@tcp0.
 
 # PROJECT MAINTAINER
 
-Job Snijders &lt;job@sobornost.net&gt;
+Job Snijders &lt;job@bsd.nl&gt;

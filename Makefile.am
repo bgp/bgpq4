@@ -37,7 +37,7 @@ check:
 	./bgpq4 -v
 	@echo
 	-if [ -s /etc/resolv.conf ]; then \
-		./bgpq4 -ddd -6 AS15562:AS-SNIJDERS ; \
+		./bgpq4 -ddd -6 RIPE::AS15562:AS-SNIJDERS ; \
 	else \
 		echo "No or empty /etc/resolv.conf, skipping online test"; \
 	fi

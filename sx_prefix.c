@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2019-2020 Job Snijders <job@sobornost.net>
+ * Copyright (c) 2019-2026 Job Snijders <job@bsd.nl>
  * Copyright (c) 2007-2019 Alexandre Snarskii <snar@snar.spb.ru>
  * All rights reserved.
  *
