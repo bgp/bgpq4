@@ -44,13 +44,11 @@ sx_prefix_alloc(struct sx_prefix *p)
 {
 	struct sx_prefix *sp;
 
-	if ((sp = malloc(sizeof(struct sx_prefix))) == NULL)
+	if ((sp = calloc(1, sizeof(struct sx_prefix))) == NULL)
 		err(1, NULL);
 
-	if (p)
+	if (p != NULL)
 		memcpy(sp, p, sizeof(struct sx_prefix));
-	else
-		memset(sp, 0, sizeof(struct sx_prefix));
 
 	return sp;
 }
