@@ -33,7 +33,12 @@ MAINTAINERCLEANFILES=configure aclocal.m4 compile \
 maintainer-clean-local:
 	-rm -rf m4 autom4te.cache
 
-check:
+check_PROGRAMS = tests/prefix_range
+tests_prefix_range_SOURCES = tests/prefix_range.c sx_prefix.c sx_report.c
+tests_prefix_range_LDADD = $(bgpq4_LDADD)
+
+check: $(check_PROGRAMS)
+	./tests/prefix_range
 	./bgpq4 -v
 	@echo
 	-if [ -s /etc/resolv.conf ]; then \
