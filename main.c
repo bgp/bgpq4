@@ -34,6 +34,7 @@
 
 #include <ctype.h>
 #include <err.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,7 +53,7 @@ static int
 usage(int ecode)
 {
 	printf("\nUsage: bgpq4 [-h host[:port]] [-S sources] [-E|G|H <num>"
-	    "|f <num>|t] [-46ABbdJjKNnpwXz] [-R len] <OBJECTS> ... "
+	    "|f <num>|t] [-46ABbdJjKNnpQwXz] [-R len] <OBJECTS> ... "
 	    "[EXCEPT <OBJECTS> ...]\n");
 	printf("\nVendor targets:\n");
 	printf(" no option : Cisco IOS Classic (default)\n");
@@ -76,7 +77,8 @@ usage(int ecode)
 	printf(" -6        : generate IPv6 prefix-lists\n");
 	printf(" -m len    : maximum prefix length (default: 32 for IPv4, "
 		"128 for IPv6)\n");
-	printf(" -L depth  : limit recursion depth (default: unlimited)\n"),
+	printf(" -L depth  : limit recursion depth (default: unlimited)\n");
+	printf(" -Q        : use IRRd RPKI max-length for one origin AS\n");
 	printf(" -S sources: only use specified IRR sources, in the specified "
 	    "order (comma separated)\n");
 	printf(" -w        : 'validate' AS numbers: only accept ones with "
@@ -186,6 +188,7 @@ main(int argc, char* argv[])
 	int c;
 	struct bgpq_expander expander;
 	int af = AF_INET, selectedipv4 = 0, exceptmode = 0;
+	int rpki = 0;
 	int widthSet = 0, aggregate = 0, refine = 0, refineLow = 0;
 	unsigned long maxlen = 0;
 
@@ -202,7 +205,7 @@ main(int argc, char* argv[])
 		expander.sources=getenv("IRRD_SOURCES");
 
 	while ((c = getopt(argc, argv,
-	    "23467a:AbBdDEeF:S:jJKf:l:L:m:M:NnpW:r:R:G:H:tTh:UuwXsvz")) != EOF) {
+	    "23467a:AbBdDEeF:S:jJKf:l:L:m:M:NnpQW:r:R:G:H:tTh:UuwXsvz")) != EOF) {
 	switch (c) {
 	case '2':
 		if (expander.vendor != V_NOKIA_MD) {
@@ -408,6 +411,9 @@ main(int argc, char* argv[])
 		if (expander.vendor)
 			vendor_exclusive();
 		expander.vendor = V_NOKIA_MD;
+		break;
+	case 'Q':
+		rpki = 1;
 		break;
 	case 'p':
 		expand_special_asn = 1;
@@ -726,6 +732,30 @@ main(int argc, char* argv[])
 
 	if (!argv[0])
 		usage(1);
+
+	if (rpki) {
+		char *end;
+		unsigned long origin;
+
+		if (expander.vendor == V_JUNIPER && expander.generation == T_PREFIXLIST)
+			errx(1, "-Q requires -z for Juniper output");
+		if (argc != 1 || strncasecmp(argv[0], "AS", 2) ||
+		    !isdigit((unsigned char)argv[0][2]) ||
+		    (expander.generation != T_PREFIXLIST &&
+		    expander.generation != T_ROUTE_FILTER_LIST) || aggregate ||
+		    refine || refineLow || (*expander.sources &&
+		    strcasecmp(expander.sources, "RPKI")))
+			errx(1, "-Q requires one origin AS, RPKI only, and no -A, -r or -R");
+		errno = 0;
+		origin = strtoul(argv[0] + 2, &end, 10);
+		if (errno || *end || !origin || origin > UINT32_MAX ||
+		    !bgpq_expander_add_as(&expander, argv[0], NULL))
+			errx(1, "Invalid origin for -Q: %s", argv[0]);
+		expander.rpki_origin = origin;
+		expander.maxlen = maxlen ? maxlen : (af == AF_INET ? 32 : 128);
+		argv++;
+		argc--;
+	}
 
 	while (argv[0]) {
 		char *obj = argv[0];

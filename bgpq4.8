@@ -40,7 +40,7 @@
 .Fl H Ar asn
 .Fl t
 .Oc
-.Op Fl 46ABbDdJjNnpsXU
+.Op Fl 46ABbDdJjNnpQsXU
 .Op Fl a Ar asn
 .Op Fl r Ar len
 .Op Fl R Ar len
@@ -116,6 +116,21 @@ generate config for Nokia SR OS classic CLI (Cisco IOS by default).
 .It Fl p
 emit prefixes where the origin ASN is 23456 or in the private ASN range
 (disabled by default).
+.It Fl Q
+Use the max-length from each IRRd RPKI object for one origin AS.
+The selected server supplies the RPKI data.
+No local ROA validation or origin check on received routes is performed.
+Use
+.Fl m
+to cap lengths and
+.Fl Jz
+for Junos route-filter-lists.
+Cannot be combined with
+.Fl A ,
+.Fl r ,
+.Fl R
+or sources other than RPKI.
+An empty or malformed reply produces no filter and a nonzero exit status.
 .It Fl r Ar len
 allow more specific routes starting with specified masklen too.
 .It Fl R Ar len
