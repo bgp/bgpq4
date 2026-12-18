@@ -643,6 +643,7 @@ bgpq_expander_invalidate_asn(struct bgpq_expander *b, const char *q)
 		find.asn = asn;
 		if ((res = RB_FIND(asn_tree, &b->asnlist, &find)) != NULL) {
 			RB_REMOVE(asn_tree, &b->asnlist, res);
+			free(res->source);
 			free(res);
 		}
 	}
@@ -1075,7 +1076,7 @@ bgpq_expand(struct bgpq_expander *b)
 	struct slentry		*mc;
 	struct addrinfo 	 hints, *res = NULL, *rp;
 	struct linger		 sl;
-	struct asn_entry	*asne;
+	struct asn_entry	*asne, *asne_next;
 	int			 fd = -1, error, ret, aquery = 0, nodelay = 1;
 	int			 slen;
 
@@ -1378,7 +1379,7 @@ bgpq_expand(struct bgpq_expander *b)
 			}
 		}
 
-		RB_FOREACH(asne, asn_tree, &b->asnlist) {
+		RB_FOREACH_SAFE(asne, asn_tree, &b->asnlist, asne_next) {
 			if (b->usesource) {
 				char *asnsource = asne->source ? asne->source :
 				    b->defaultsources;
