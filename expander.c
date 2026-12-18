@@ -469,6 +469,7 @@ bgpq_get_irrd_sources(int fd)
 	char			*query, *response, *sources, *start, *end;
 	const unsigned int	 rsize = 256;
 	unsigned int		 slen;
+	size_t			 rlen;
 	int			 ret, qlen;
 
 	query = "!s-lc\n";
@@ -489,9 +490,10 @@ bgpq_get_irrd_sources(int fd)
 		exit(1);
 	}
 
-	if (0 < read(fd, response, rsize)) {
+	if (0 < read(fd, response, rsize - 1)) {
 		SX_DEBUG(debug_expander, "Got answer %s", response);
-		if (*(response + strlen(response) - 2) != 'C') {
+		rlen = strlen(response);
+		if (rlen < 2 || response[rlen - 2] != 'C') {
 			sx_report(SX_ERROR, "Invalid response "
 				"'%s': %s\n", response, query);
 			close(fd);
@@ -520,7 +522,7 @@ bgpq_get_irrd_sources(int fd)
 			exit(1);
 		}
 		slen = end - start;
-		if (slen > rsize)
+		if (slen >= rsize)
 			memcpy(sources, start, rsize - 1);
 		else
 			memcpy(sources, start, slen);
@@ -730,7 +732,10 @@ bgpq_read(struct bgpq_expander *b)
 			goto have;
 
 repeat:
-		ret = bgpq_selread(b, response + off, sizeof(response) - off);
+		if (off >= (int)sizeof(response) - 1)
+			sx_report(SX_FATAL, "IRRd response line too long\n");
+		ret = bgpq_selread(b, response + off,
+		    sizeof(response) - 1 - off);
 		if (ret < 0) {
 			if (errno == EAGAIN)
 				goto repeat;
@@ -740,6 +745,7 @@ repeat:
 			sx_report(SX_FATAL,"EOF from IRRd (dequeue)\n");
 		}
 		off += ret;
+		response[off] = '\0';
 
 		if (!(cres = strchr(response, '\n')))
 			goto repeat;
@@ -826,8 +832,11 @@ reread:
 			}
 
 reread2:
+			if (off >= (int)sizeof(response) - 1)
+				sx_report(SX_FATAL, "IRRd final response line "
+				    "too long\n");
 			ret = bgpq_selread(b, response + off,
-			    sizeof(response) - off);
+			    sizeof(response) - 1 - off);
 
 			if (ret < 0) {
 				if (errno == EAGAIN)
@@ -843,6 +852,7 @@ reread2:
 				"Read2: got '%.*s'\n", ret, response + off);
 
 			off += ret;
+			response[off] = '\0';
 
 have3:
 			if (!(cres = strchr(response, '\n')))
@@ -936,7 +946,9 @@ bgpq_expand_irrd(struct bgpq_expander *b,
 	memset(response, 0, sizeof(response));
 
 repeat:
-	ret = bgpq_selread(b, response+off, sizeof(response)-off);
+	if (off >= (int)sizeof(response) - 1)
+		sx_report(SX_FATAL, "IRRd response line too long\n");
+	ret = bgpq_selread(b, response + off, sizeof(response) - 1 - off);
 	if (ret < 0) {
 		sx_report(SX_ERROR, "Error reading IRRd: %s\n",
 		    strerror(errno));
@@ -946,6 +958,7 @@ repeat:
 	}
 
 	off += ret;
+	response[off] = '\0';
 
 	if (strchr(response, '\n') == NULL)
 		goto repeat;
@@ -1013,7 +1026,10 @@ reread:
 			goto reread;
 
 reread2:
-		ret = bgpq_selread(b, response+off, sizeof(response) - off);
+		if (off >= (int)sizeof(response) - 1)
+			sx_report(SX_FATAL, "IRRd final response line too long\n");
+		ret = bgpq_selread(b, response + off,
+		    sizeof(response) - 1 - off);
 		if (ret < 0) {
 			sx_report(SX_FATAL, "error reading IRRd: %s\n",
 			    strerror(errno));
@@ -1021,6 +1037,7 @@ reread2:
 			sx_report(SX_FATAL, "eof reading IRRd\n");
 		}
 		off += ret;
+		response[off] = '\0';
 
 have3:
 		if (!strchr(response, '\n'))
@@ -1159,7 +1176,7 @@ bgpq_expand(struct bgpq_expander *b)
 				exit(1);
 			}
 			memset(ident, 0, sizeof(ident));
-			if (0 < read(fd, ident, sizeof(ident))) {
+			if (0 < read(fd, ident, sizeof(ident) - 1)) {
 				SX_DEBUG(debug_expander, "Got answer %s", ident);
 			} else {
 				sx_report(SX_ERROR, "ident, failed read from IRRd\n");
@@ -1185,7 +1202,7 @@ bgpq_expand(struct bgpq_expander *b)
 			exit(1);
 		}
 		memset(aret, 0, sizeof(aret));
-		if (0 < read(fd, aret, sizeof(aret))) {
+		if (0 < read(fd, aret, sizeof(aret) - 1)) {
 			if (strncmp(aret, aresp, strlen(aresp)) == 0) {
 				SX_DEBUG(debug_expander, "Server supports A query\n");
 				aquery = 1;
@@ -1228,7 +1245,7 @@ bgpq_expand(struct bgpq_expander *b)
 				exit(1);
 			}
 			memset(sources, 0, sizeof(sources));
-			if (0 < read(fd, sources, sizeof(sources))) {
+			if (0 < read(fd, sources, sizeof(sources) - 1)) {
 				SX_DEBUG(debug_expander, "Got answer %s", sources);
 				if (sources[0] != 'C') {
 					sx_report(SX_ERROR, "Invalid source(s) "
