@@ -316,6 +316,7 @@ sx_prefix_range_parse(struct sx_radix_tree *tree, int af, unsigned int maxlen,
 	} else if (isdigit(d[1])) {
 		char *dm = NULL;
 		min = strtoul(d + 1, &dm, 10);
+		max = min;
 		if (dm && *dm == '-' && isdigit(dm[1])) {
 			max = strtoul(dm + 1, NULL, 10);
 		} else if (dm && *dm) {
