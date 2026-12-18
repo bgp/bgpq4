@@ -147,6 +147,19 @@ It's options are as follows:
 > emit prefixes where the origin ASN is in the private ASN range
 > (disabled by default).
 
+**-Q**
+
+> Use each RPKI object's max-length for a single origin AS. For example,
+> `bgpq4 -Q -m 24 AS7195` limits IPv4 entries to /24, and
+> `bgpq4 -6 -Q -Jz AS7195` generates an IPv6 Junos route-filter-list.
+> This mode queries full objects from the IRRd RPKI source and trusts
+> the selected server. It does not validate ROAs locally. A prefix filter
+> alone does not check the origin of received routes.
+>
+> Use a server with RPKI data. If specifying sources, use only `-S RPKI`.
+> The options `-A`, `-r` and `-R` are incompatible with per-prefix limits.
+> An empty, incomplete or invalid reply fails without emitting a filter.
+
 **-r** *len*
 
 > allow more specific routes starting with specified masklen too.

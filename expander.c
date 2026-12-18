@@ -1069,6 +1069,138 @@ have3:
 	return rval;
 }
 
+/* IRRd's !g/!6 replies contain only prefixes. Request full RPKI objects
+ * for the selected origin to retain each authorization's max-length.
+ */
+static int
+rpki_number(const char *s, unsigned int limit, unsigned int *out)
+{
+	unsigned long n;
+	char *end;
+
+	if (!isdigit((unsigned char)*s))
+		return 0;
+	errno = 0;
+	n = strtoul(s, &end, 10);
+	if (errno || *end || n > limit)
+		return 0;
+	*out = n;
+	return 1;
+}
+
+static int
+read_rpki(struct bgpq_expander *b, FILE *fp)
+{
+	char line[4096], *value, *slash;
+	const char *type = b->family == AF_INET ? "route" : "route6";
+	unsigned int width = b->family == AF_INET ? 32 : 128;
+	unsigned int origin, len, max = 0;
+	int separator = 0;
+	int route = 0, source = 0, asn = 0, have_max = 0, found = 0;
+	struct sx_prefix p, network;
+	struct sx_radix_node *node;
+
+	while (fgets(line, sizeof(line), fp)) {
+		if (!strchr(line, '\n'))
+			return 0;
+		line[strcspn(line, "\r\n")] = 0;
+		if (!*line) {
+			/* A RIPE-style response ends with two empty lines. */
+			if (separator)
+				return found;
+			separator = 1;
+			if (!route && !source && !asn && !have_max)
+				continue;
+			if (!route || !source || !asn || !have_max || max < p.masklen)
+				return 0;
+			route = source = asn = have_max = 0;
+			if (p.masklen > b->maxlen)
+				continue;
+			if (max > b->maxlen)
+				max = b->maxlen;
+			node = sx_radix_tree_insert(b->tree, &p);
+			if (!node)
+				return 0;
+			/* Keep the union of authorizations for the same prefix. */
+			if (max > p.masklen && max > node->aggregateHi) {
+				node->isAggregate = 1;
+				node->aggregateLow = p.masklen;
+				node->aggregateHi = max;
+			}
+			found = 1;
+			continue;
+		}
+		separator = 0;
+		if (!strncmp(line, "%% ERROR", 8))
+			return 0;
+		if (line[0] == '%' || line[0] == '#')
+			continue;
+		if (isspace((unsigned char)line[0]) || line[0] == '+')
+			continue;
+		if (!(value = strchr(line, ':')))
+			return 0;
+		*value++ = 0;
+		value += strspn(value, " \t");
+		value[strcspn(value, "#")] = 0;
+		for (size_t i = strlen(value); i && isspace((unsigned char)value[i - 1]); i--)
+			value[i - 1] = 0;
+		if (!strcasecmp(line, type)) {
+			if (route || !(slash = strchr(value, '/')) ||
+			    !rpki_number(slash + 1, width, &len))
+				return 0;
+			*slash = 0;
+			memset(&p, 0, sizeof(p));
+			p.family = b->family;
+			p.masklen = len;
+			if (inet_pton(p.family, value, &p.addr) != 1)
+				return 0;
+			network = p;
+			sx_prefix_adjust_masklen(&network);
+			if (memcmp(&p.addr, &network.addr, sizeof(p.addr)))
+				return 0;
+			route = 1;
+		} else if (!strcasecmp(line, "route") || !strcasecmp(line, "route6")) {
+			return 0;
+		} else if (!strcasecmp(line, "origin")) {
+			if (asn || strncasecmp(value, "AS", 2) ||
+			    !rpki_number(value + 2, UINT32_MAX, &origin) ||
+			    origin != b->rpki_origin)
+				return 0;
+			asn = 1;
+		} else if (!strcasecmp(line, "source")) {
+			if (source || strcasecmp(value, "RPKI"))
+				return 0;
+			source = 1;
+		} else if (!strcasecmp(line, "max-length")) {
+			if (have_max || !rpki_number(value, width, &max))
+				return 0;
+			have_max = 1;
+		}
+	}
+	return 0;
+}
+
+static int
+expand_rpki(struct bgpq_expander *b, int fd)
+{
+	FILE *fp;
+	struct timeval timeout = { .tv_sec = 30 };
+	int ok;
+
+	if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) ||
+	    !(fp = fdopen(fd, "r"))) {
+		close(fd);
+		return 0;
+	}
+	ok = dprintf(fd, "-s RPKI -T %s -i origin AS%u\r\n",
+	    b->family == AF_INET ? "route" : "route6", b->rpki_origin) > 0 &&
+	    read_rpki(b, fp);
+	fclose(fp);
+	if (!ok)
+		sx_report(SX_ERROR, "Invalid or empty RPKI reply for AS%u\n", b->rpki_origin);
+	return ok;
+}
+
 int
 bgpq_expand(struct bgpq_expander *b)
 {
@@ -1134,6 +1266,9 @@ bgpq_expand(struct bgpq_expander *b)
 		    " error: %s\n", b->server, strerror(errno));
 		exit(1);
 	}
+
+	if (b->rpki_origin)
+		return expand_rpki(b, fd);
 
 	b->fd = fd;
 

@@ -104,6 +104,7 @@ struct bgpq_expander {
 	bgpq_vendor_t		 	 vendor;
 	bgpq_gen_t		 	 generation;
 	int			 	 identify;
+	uint32_t			 rpki_origin;
 	int			 	 sequence;
 	unsigned int		 	 maxdepth;
 	unsigned int		 	 cdepth;
