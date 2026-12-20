@@ -1,0 +1,11 @@
+policy-options {
+ policy-statement NN { 
+replace:
+  from {
+    community blackhole;
+    protocol bgp;
+    route-filter 192.31.196.0/24 exact;
+    route-filter 192.175.48.0/24 exact;
+  }
+ }
+}
