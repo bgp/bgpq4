@@ -1,0 +1,10 @@
+policy-options {
+ policy-statement NN { 
+replace:
+  from {
+    route-filter 10.0.0.0/22 upto /24;
+    route-filter 10.0.1.0/25 exact;
+    route-filter 10.0.1.128/25 exact;
+  }
+ }
+}

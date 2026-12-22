@@ -1,0 +1,10 @@
+policy-options {
+ policy-statement NN { 
+replace:
+  from {
+    route-filter 10.0.0.0/22 exact;
+    route-filter 10.0.0.0/22 prefix-length-range /24-/24;
+    route-filter 10.0.4.0/22 prefix-length-range /24-/24;
+  }
+ }
+}

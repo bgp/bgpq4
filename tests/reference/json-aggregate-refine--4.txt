@@ -1,0 +1,5 @@
+{ "NN": [
+    { "prefix": "10.0.0.0\/22", "exact": false, "less-equal": 24 },
+    { "prefix": "10.0.1.0\/24", "exact": false,
+      "greater-equal": 25, "less-equal": 25 }
+] }

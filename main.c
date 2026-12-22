@@ -794,8 +794,10 @@ main(int argc, char* argv[])
 	if (refineLow)
 		sx_radix_tree_refineLow(expander.tree, refineLow);
 
+	/* Junos only evaluates the longest prefix that contains a route. */
 	if (aggregate)
-		sx_radix_tree_aggregate(expander.tree);
+		sx_radix_tree_aggregate(expander.tree,
+		    expander.vendor == V_JUNIPER);
 
 	switch (expander.generation) {
 		case T_NONE:
