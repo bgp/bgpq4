@@ -39,7 +39,6 @@
 #include "sx_report.h"
 
 extern int debug_expander;
-static int needscomma = 0;
 
 #define max(a,b)             \
 ({                           \
@@ -662,6 +661,8 @@ bgpq4_print_jprefix(struct sx_radix_node *n, void *ff)
 	sx_prefix_snprintf(n->prefix, prefix, sizeof(prefix));
 	fprintf(f,"    %s;\n", prefix);
 }
+
+static int   needscomma = 0;
 
 static void
 bgpq4_print_json_prefix(struct sx_radix_node *n, void *ff)
@@ -1560,14 +1561,13 @@ bgpq4_print_rtbrickrefix(struct sx_radix_node *n, void *ff)
 		params->f = stdout;
 
 	sx_prefix_snprintf(n->prefix, prefix, sizeof(prefix));
-	fprintf(params->f, "%s\n", needscomma ? "," : "");
+	fprintf(params->f, "%s\n", params->seq > 1 ? "," : "");
 	fprintf(params->f, "            {\n");
 	fprintf(params->f, "              \"ordinal\": %d,\n", params->seq);
 	fprintf(params->f, "              \"value\": \"%s\"\n", prefix);
 	fprintf(params->f, "            }");
 
 	params->seq += 1;
-	needscomma = 1;
 
 checkSon:
 	if (n->son)
