@@ -1,0 +1,5 @@
+no ip access-list extended NN
+ip access-list extended NN
+ permit ip host 0.0.0.0 host 0.0.0.0
+ permit ip host 192.0.2.0 host 255.255.255.0
+ permit ip host 192.0.2.1 host 255.255.255.255

@@ -51,6 +51,9 @@ fi
 "${BGPQ4_PATH}" -4 -n "AS${TEST_ASN}" > "${OUT_DIR}/sros-mdcli--4.txt"
 "${BGPQ4_PATH}" -4 -n2 "AS${TEST_ASN}" > "${OUT_DIR}/srlinux--4.txt"
 
+# Test the extended access-list masks, including a host route and the default route:
+"${BGPQ4_PATH}" -4 -E 0.0.0.0/0 192.0.2.0/24 192.0.2.1/32 > "${OUT_DIR}/ios-eacl--4.txt"
+
 # Test the IPv6 prefix-list output formatting for each supported NOS:
 "${BGPQ4_PATH}" -6 -b "AS${TEST_ASN}" > "${OUT_DIR}/bird--6.txt"
 "${BGPQ4_PATH}" -6 -e "AS${TEST_ASN}" > "${OUT_DIR}/eos--6.txt"
