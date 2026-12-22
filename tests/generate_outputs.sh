@@ -83,6 +83,18 @@ fi
 "${BGPQ4_PATH}" "${TEST_AS_SET}" -f "${TEST_ASN}" -N > "${OUT_DIR}/sros--asp.txt"
 "${BGPQ4_PATH}" "${TEST_AS_SET}" -f "${TEST_ASN}" -n > "${OUT_DIR}/sros-mdcli--asp.txt"
 
+# Test aggregation. Junos only evaluates the longest prefix containing a route,
+# so its output must not leave e.g. 10.0.0.0/22 exact inside 10.0.0.0/21 /24-/24:
+TEST_AGG_4="10.0.0.0/22 10.0.0.0/24 10.0.1.0/24 10.0.2.0/24 10.0.3.0/24 10.0.4.0/24 10.0.5.0/24 10.0.6.0/24 10.0.7.0/24"
+TEST_AGG_6="2001:db8::/44 2001:db8:10::/44 2001:db8:20::/44 2001:db8:30::/44 2001:db8:20::/46 2001:db8:24::/46 2001:db8:28::/46 2001:db8:2c::/46"
+TEST_AGG_REFINE="10.0.0.0/22 10.0.1.0/25 10.0.1.128/25"
+"${BGPQ4_PATH}" -4 -A -J -E ${TEST_AGG_4} > "${OUT_DIR}/junos-aggregate-rf--4.txt"
+"${BGPQ4_PATH}" -4 -A -J -z ${TEST_AGG_4} > "${OUT_DIR}/junos-aggregate-rfl--4.txt"
+"${BGPQ4_PATH}" -4 -A -j ${TEST_AGG_4} > "${OUT_DIR}/json-aggregate--4.txt"
+"${BGPQ4_PATH}" -6 -A -J -E ${TEST_AGG_6} > "${OUT_DIR}/junos-aggregate-rf--6.txt"
+"${BGPQ4_PATH}" -4 -A -R 24 -J -E ${TEST_AGG_REFINE} > "${OUT_DIR}/junos-aggregate-refine--4.txt"
+"${BGPQ4_PATH}" -4 -A -R 24 -j ${TEST_AGG_REFINE} > "${OUT_DIR}/json-aggregate-refine--4.txt"
+
 # Test IRR source scopes
 # Limit ASN to valid source:
 "${BGPQ4_PATH}" "AS${TEST_ASN}" -S ${TEST_ASN_DB} > "${OUT_DIR}/AS${TEST_ASN}-${TEST_ASN_DB}.txt"

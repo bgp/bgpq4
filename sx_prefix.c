@@ -863,13 +863,69 @@ sx_radix_tree_foreach(struct sx_radix_tree *tree,
 	return 0;
 }
 
+/*
+ * Check whether entries a and b (b may be NULL) can move from node to its
+ * parent when only the longest prefix containing a route is evaluated: any
+ * entry left behind on node hides the parent, so what is left behind must
+ * accept the same lengths itself.
+ */
 static int
-sx_radix_node_aggregate(struct sx_radix_node *node)
+sx_radix_node_movable(struct sx_radix_node *node, struct sx_radix_node *a,
+    struct sx_radix_node *b)
 {
+	struct sx_radix_node	*moved[2] = { a, b }, *n;
+	unsigned		 i, len, lo, hi;
+
+	for (n = node; n; n = n->son) {
+		if (!n->isGlue && n != a && n != b)
+			break;
+	}
+	if (!n)
+		return 1;
+
+	for (i = 0; i < 2 && moved[i]; i++) {
+		lo = hi = moved[i]->prefix->masklen;
+		if (moved[i]->isAggregate) {
+			lo = moved[i]->aggregateLow;
+			hi = moved[i]->aggregateHi;
+		}
+		for (len = lo; len <= hi; len++) {
+			for (n = node; n; n = n->son) {
+				if (n->isGlue || n == a || n == b)
+					continue;
+				if (n->isAggregate ? n->aggregateLow <= len
+				    && len <= n->aggregateHi
+				    : n->prefix->masklen == len)
+					break;
+			}
+			if (!n)
+				return 0;
+		}
+	}
+
+	return 1;
+}
+
+/*
+ * With longestMatch set, only do merges that are safe for platforms which
+ * evaluate nothing but the longest prefix containing a route.  coveredHi is
+ * the highest length accepted by the entries above this node.
+ */
+static int
+sx_radix_node_aggregate(struct sx_radix_node *node, int longestMatch,
+    unsigned coveredHi)
+{
+	unsigned	childCoveredHi = coveredHi;
+	int		mergeSons;
+
+	if (!node->isGlue && node->isAggregate
+	    && node->aggregateHi > childCoveredHi)
+		childCoveredHi = node->aggregateHi;
+
 	if (node->l)
-		sx_radix_node_aggregate(node->l);
+		sx_radix_node_aggregate(node->l, longestMatch, childCoveredHi);
 	if (node->r)
-		sx_radix_node_aggregate(node->r);
+		sx_radix_node_aggregate(node->r, longestMatch, childCoveredHi);
 
 	if (debug_aggregation) {
 		printf("Aggregating on node: ");
@@ -912,10 +968,27 @@ sx_radix_node_aggregate(struct sx_radix_node *node)
 		}
 	}
 
+	/* A new entry here would hide the wider entry above it. */
+	if (longestMatch && node->isGlue && node->prefix->masklen <= coveredHi)
+		return 0;
+
 	if (node->r && node->l) {
 		if (!node->r->isAggregate && !node->l->isAggregate
 		    && !node->r->isGlue && !node->l->isGlue
 		    && node->r->prefix->masklen == node->l->prefix->masklen) {
+			mergeSons = node->r->son && node->l->son
+			    && node->r->son->isAggregate
+			    && node->l->son->isAggregate
+			    && node->r->son->aggregateHi == node->l->son->aggregateHi
+			    && node->r->son->aggregateLow == node->l->son->aggregateLow
+			    && node->r->prefix->masklen == node->prefix->masklen + 1
+			    && node->l->prefix->masklen == node->prefix->masklen + 1;
+			if (longestMatch
+			    && (!sx_radix_node_movable(node->r, node->r,
+			    mergeSons ? node->r->son : NULL)
+			    || !sx_radix_node_movable(node->l, node->l,
+			    mergeSons ? node->l->son : NULL)))
+				return 0;
 			if (node->r->prefix->masklen == node->prefix->masklen + 1) {
 				node->isAggregate = 1;
 				node->r->isGlue = 1;
@@ -928,13 +1001,7 @@ sx_radix_node_aggregate(struct sx_radix_node *node)
 					node->aggregateLow = node->prefix->masklen;
 				}
 			}
-			if (node->r->son && node->l->son
-			    && node->r->son->isAggregate
-			    && node->l->son->isAggregate
-			    && node->r->son->aggregateHi == node->l->son->aggregateHi
-			    && node->r->son->aggregateLow == node->l->son->aggregateLow
-			    && node->r->prefix->masklen == node->prefix->masklen + 1
-			    && node->l->prefix->masklen == node->prefix->masklen + 1) {
+			if (mergeSons) {
 				node->son = sx_radix_node_new(node->prefix);
 				node->son->isGlue = 0;
 				node->son->isAggregate = 1;
@@ -948,6 +1015,17 @@ sx_radix_node_aggregate(struct sx_radix_node *node)
 		    && node->r->aggregateLow==node->l->aggregateLow) {
 			if (node->r->prefix->masklen == node->prefix->masklen + 1
 			    && node->l->prefix->masklen == node->prefix->masklen + 1) {
+				mergeSons = !node->isGlue
+				    && node->r->prefix->masklen != node->r->aggregateLow
+				    && node->r->son && node->l->son
+				    && node->r->son->aggregateHi == node->l->son->aggregateHi
+				    && node->r->son->aggregateLow == node->l->son->aggregateLow;
+				if (longestMatch
+				    && (!sx_radix_node_movable(node->r, node->r,
+				    mergeSons ? node->r->son : NULL)
+				    || !sx_radix_node_movable(node->l, node->l,
+				    mergeSons ? node->l->son : NULL)))
+					return 0;
 				if (node->isGlue) {
 					node->r->isGlue = 1;
 					node->l->isGlue = 1;
@@ -969,9 +1047,7 @@ sx_radix_node_aggregate(struct sx_radix_node *node)
 					node->son->aggregateLow = node->r->aggregateLow;
 					node->r->isGlue = 1;
 					node->l->isGlue = 1;
-					if (node->r->son && node->l->son
-					    && node->r->son->aggregateHi == node->l->son->aggregateHi
-					    && node->r->son->aggregateLow == node->l->son->aggregateLow) {
+					if (mergeSons) {
 						node->son->son = sx_radix_node_new(node->prefix);
 						node->son->son->isGlue = 0;
 						node->son->son->isAggregate = 1;
@@ -988,6 +1064,10 @@ sx_radix_node_aggregate(struct sx_radix_node *node)
 		    && node->r->aggregateLow == node->l->son->aggregateLow) {
 			if (node->r->prefix->masklen == node->prefix->masklen + 1
 			    && node->l->prefix->masklen == node->prefix->masklen + 1) {
+				if (longestMatch
+				    && (!sx_radix_node_movable(node->r, node->r, NULL)
+				    || !sx_radix_node_movable(node->l, node->l->son, NULL)))
+					return 0;
 				if (node->isGlue) {
 					node->r->isGlue = 1;
 					node->l->son->isGlue = 1;
@@ -1011,6 +1091,10 @@ sx_radix_node_aggregate(struct sx_radix_node *node)
 		    && node->l->aggregateLow == node->r->son->aggregateLow) {
 			if (node->l->prefix->masklen == node->prefix->masklen + 1
 			    && node->r->prefix->masklen == node->prefix->masklen + 1) {
+				if (longestMatch
+				    && (!sx_radix_node_movable(node->l, node->l, NULL)
+				    || !sx_radix_node_movable(node->r, node->r->son, NULL)))
+					return 0;
 				if (node->isGlue) {
 					node->l->isGlue = 1;
 					node->r->son->isGlue = 1;
@@ -1035,10 +1119,10 @@ sx_radix_node_aggregate(struct sx_radix_node *node)
 }
 
 int
-sx_radix_tree_aggregate(struct sx_radix_tree *tree)
+sx_radix_tree_aggregate(struct sx_radix_tree *tree, int longestMatch)
 {
 	if (tree && tree->head)
-		return sx_radix_node_aggregate(tree->head);
+		return sx_radix_node_aggregate(tree->head, longestMatch, 0);
 
 	return 0;
 }

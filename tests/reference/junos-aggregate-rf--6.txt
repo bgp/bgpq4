@@ -1,0 +1,11 @@
+policy-options {
+ policy-statement NN { 
+replace:
+  from {
+    route-filter 2001:db8::/43 prefix-length-range /44-/44;
+    route-filter 2001:db8:20::/44 exact;
+    route-filter 2001:db8:20::/44 prefix-length-range /46-/46;
+    route-filter 2001:db8:30::/44 exact;
+  }
+ }
+}
