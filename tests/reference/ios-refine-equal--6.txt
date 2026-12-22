@@ -1,0 +1,4 @@
+no ipv6 prefix-list NN
+ipv6 prefix-list NN permit 2001:db8::/46 ge 48 le 48
+ipv6 prefix-list NN permit 2001:db8:8::/48
+ipv6 prefix-list NN permit 2001:db8:9::/49

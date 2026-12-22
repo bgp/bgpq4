@@ -1115,7 +1115,7 @@ setGlueFrom(struct sx_radix_node *node, void *udata)
 static int
 sx_radix_node_refineLow(struct sx_radix_node *node, unsigned refineLow)
 {
-	if (!node->isGlue && node->prefix->masklen<=refineLow) {
+	if (!node->isGlue && node->prefix->masklen < refineLow) {
 
 		if (!node->isAggregate) {
 			node->isAggregate = 1;
