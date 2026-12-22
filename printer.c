@@ -1207,7 +1207,7 @@ bgpq4_print_ceacl(struct sx_radix_node *n, void *ff)
 	if (c)
 		*c = 0;
 
-	if (n->prefix->masklen == 32)
+	if (n->prefix->masklen == 0)
 		netmask.s_addr = 0;
 	else {
 	 	netmask.s_addr <<= (32 - n->prefix->masklen);
