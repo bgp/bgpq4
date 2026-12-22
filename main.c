@@ -585,6 +585,13 @@ main(int argc, char* argv[])
 		exit(1);
 	}
 
+	if ((aggregate || refine || refineLow)
+	    && expander.vendor == V_RTBRICK) {
+		sx_report(SX_FATAL, "Sorry, aggregation (-A) and more-specifics "
+		    "(-R, -r) are not supported for RtBrick output\n");
+		exit(1);
+	}
+
 	if (aggregate
 	    && (expander.vendor == V_NOKIA_MD || expander.vendor == V_NOKIA || expander.vendor == V_NOKIA_SRL)
 	    && expander.generation != T_PREFIXLIST) {
