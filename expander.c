@@ -1379,16 +1379,25 @@ bgpq_expand(struct bgpq_expander *b)
 			}
 		}
 
+		char *cursource = NULL;
+
 		RB_FOREACH_SAFE(asne, asn_tree, &b->asnlist, asne_next) {
-			if (b->usesource) {
-				char *asnsource = asne->source ? asne->source :
-				    b->defaultsources;
+			char *asnsource = asne->source ? asne->source :
+			    b->defaultsources;
+
+			/* the server remembers the sources, only send changes */
+			if (b->usesource && (cursource == NULL
+			    || strcmp(cursource, asnsource) != 0)) {
 				if (pipelining)
 					bgpq_pipeline(b, NULL, NULL, "!s%s\n",
 					    asnsource);
 				else
 					bgpq_expand_irrd(b, NULL, NULL, "!s%s\n",
 					    asnsource);
+				/* copy: asne may be freed when it has no routes */
+				free(cursource);
+				if ((cursource = strdup(asnsource)) == NULL)
+					err(1, NULL);
 			}
 			if (b->family == AF_INET6) {
 				if (!pipelining) {
@@ -1408,6 +1417,8 @@ bgpq_expand(struct bgpq_expander *b)
 				}
 			}
 		}
+
+		free(cursource);
 
 		if (pipelining) {
 			if (!STAILQ_EMPTY(&b->wq))
