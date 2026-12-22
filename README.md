@@ -19,7 +19,7 @@
 **-G**&nbsp;*asn*
 **-H**&nbsp;*asn*
 **-t**]
-\[**-46ABbDdJjNnpsXU**]
+\[**-46ABbDdJjNnpsXxU**]
 \[**-a**&nbsp;*asn*]
 \[**-r**&nbsp;*len*]
 \[**-R**&nbsp;*len*]
@@ -186,6 +186,11 @@ It's options are as follows:
 **-X**
 
 > generate config for Cisco IOS XR devices (plain IOS by default).
+
+**-x**
+
+> generate prefix-lists for RtBrick RBFS in JSON format (Cisco IOS by default).
+> The **-A**, **-R** and **-r** options are not supported with this format.
 
 **-z**
 

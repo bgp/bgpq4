@@ -40,7 +40,7 @@
 .Fl H Ar asn
 .Fl t
 .Oc
-.Op Fl 46ABbDdJjNnpsXU
+.Op Fl 46ABbDdJjNnpsXxU
 .Op Fl a Ar asn
 .Op Fl r Ar len
 .Op Fl R Ar len
@@ -136,6 +136,14 @@ generate config for Huawei devices in XPL format (Cisco IOS by default)
 generate as-path strings of no more than len items (use 0 for infinity).
 .It Fl X
 generate config for Cisco IOS XR devices (plain IOS by default).
+.It Fl x
+generate prefix-lists for RtBrick RBFS in JSON format (Cisco IOS by default).
+The
+.Fl A ,
+.Fl R
+and
+.Fl r
+options are not supported with this format.
 .It Fl z
 generate route-filter-lists (JunOS 16.2+).
 .It Ar OBJECTS
