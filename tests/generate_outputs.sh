@@ -96,3 +96,7 @@ fi
 "${BGPQ4_PATH}" "${TEST_AS_SET_DB}::${TEST_AS_SET}" > "${OUT_DIR}/${TEST_AS_SET}-scoped-${TEST_AS_SET_DB}.txt"
 # Limit AS-SET using IRR prefix notation to invalid source:
 "${BGPQ4_PATH}" "${TEST_AS_SET_INVALID_DB}::${TEST_AS_SET}" > "${OUT_DIR}/${TEST_AS_SET}-scoped-${TEST_AS_SET_INVALID_DB}.txt"
+
+# Test that equal -R and -r values don't allow anything longer:
+"${BGPQ4_PATH}" -4 -R 24 -r 24 10.0.0.0/22 10.0.8.0/24 10.0.9.0/25 > "${OUT_DIR}/ios-refine-equal--4.txt"
+"${BGPQ4_PATH}" -6 -R 48 -r 48 2001:db8::/46 2001:db8:8::/48 2001:db8:9::/49 > "${OUT_DIR}/ios-refine-equal--6.txt"
