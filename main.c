@@ -52,7 +52,7 @@ static int
 usage(int ecode)
 {
 	printf("\nUsage: bgpq4 [-h host[:port]] [-S sources] [-E|G|H <num>"
-	    "|f <num>|t] [-46ABbdJjKNnpwXz] [-R len] <OBJECTS> ... "
+	    "|f <num>|t] [-46ABbdJjKNnpwXxz] [-R len] <OBJECTS> ... "
 	    "[EXCEPT <OBJECTS> ...]\n");
 	printf("\nVendor targets:\n");
 	printf(" no option : Cisco IOS Classic (default)\n");
@@ -69,6 +69,7 @@ usage(int ecode)
 	printf(" -n2       : Nokia SR Linux\n");
 	printf(" -B        : OpenBSD OpenBGPD\n");
 	printf(" -e        : Arista EOS\n");
+	printf(" -x        : RtBrick RBFS\n");
 	printf(" -F fmt    : User defined format (example: '-F %%n/%%l')\n");
 
 	printf("\nInput filters:\n");
@@ -140,7 +141,8 @@ vendor_exclusive(void)
 	fprintf(stderr, "-b (BIRD), -B (OpenBGPD), -F (formatted), -J (Junos),"
 	    " -j (JSON), -K[7] (Microtik ROS), -N (Nokia SR OS Classic),"
 	    " -n (Nokia SR OS MD-CLI), -U (Huawei), -u (Huawei XPL),"
-	    "-e (Arista) and -X (IOS XR) options are mutually exclusive\n");
+	    " -e (Arista), -x (RtBrick) and -X (IOS XR) options are mutually"
+	    " exclusive\n");
 	exit(1);
 }
 
@@ -202,7 +204,7 @@ main(int argc, char* argv[])
 		expander.sources=getenv("IRRD_SOURCES");
 
 	while ((c = getopt(argc, argv,
-	    "23467a:AbBdDEeF:S:jJKf:l:L:m:M:NnpW:r:R:G:H:tTh:UuwXsvz")) != EOF) {
+	    "23467a:AbBdDEeF:S:jJKf:l:L:m:M:NnpW:r:R:G:H:tTh:UuwXxsvz")) != EOF) {
 	switch (c) {
 	case '2':
 		if (expander.vendor != V_NOKIA_MD) {
@@ -452,6 +454,11 @@ main(int argc, char* argv[])
 			vendor_exclusive();
 		expander.vendor = V_CISCO_XR;
 		break;
+	case 'x':
+		if (expander.vendor)
+			vendor_exclusive();
+		expander.vendor = V_RTBRICK;
+		break;
 	case 'v':
 		version();
 		break;
@@ -543,6 +550,12 @@ main(int argc, char* argv[])
 		    "supported for JSON output\n");
 	}
 
+	if (expander.vendor == V_RTBRICK
+	    && expander.generation != T_PREFIXLIST) {
+		sx_report(SX_FATAL, "Sorry, only prefix-lists "
+		    "supported for RtBrick output\n");
+	}
+
 	if (expander.vendor == V_FORMAT
 	    && expander.generation != T_PREFIXLIST)
 		sx_report(SX_FATAL, "Sorry, only prefix-lists supported in formatted "
@@ -573,6 +586,13 @@ main(int argc, char* argv[])
 		sx_report(SX_FATAL, "Sorry, aggregation (-A) does not work in"
 		    " Juniper prefix-lists\nYou can try route-filters (-E) "
 		    "or route-filter-lists (-z) instead of prefix-lists\n.");
+		exit(1);
+	}
+
+	if ((aggregate || refine || refineLow)
+	    && expander.vendor == V_RTBRICK) {
+		sx_report(SX_FATAL, "Sorry, aggregation (-A) and more-specifics "
+		    "(-R, -r) are not supported for RtBrick output\n");
 		exit(1);
 	}
 

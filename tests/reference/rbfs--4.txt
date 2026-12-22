@@ -1,0 +1,22 @@
+{
+  "ietf-restconf:data": {
+    "rtbrick-config:policy": {
+      "list": [
+        {
+          "name": "NN",
+          "type": "ipv4-prefix",
+          "ordinal": [
+            {
+              "ordinal": 1,
+              "value": "192.31.196.0/24"
+            },
+            {
+              "ordinal": 2,
+              "value": "192.175.48.0/24"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
