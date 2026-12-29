@@ -31,7 +31,6 @@
 #include <sys/select.h>
 #include <netinet/tcp.h>
 
-#include <assert.h>
 #include <ctype.h>
 #include <errno.h>
 #include <err.h>
@@ -191,18 +190,30 @@ int
 bgpq_expander_add_as(struct bgpq_expander *b, char *as, char *source)
 {
 	char			*eoa;
+	unsigned long		 parsed;
 	uint32_t		 asno = 0;
 	struct asn_entry	*asne;
 
 	if (!b || !as)
 		return 0;
 
-	asno = strtoul(as + 2, &eoa, 10);
-	if (eoa && *eoa != 0) {
+	if (strncasecmp(as, "AS", 2) != 0 || !isdigit((unsigned char)as[2])) {
+		sx_report(SX_ERROR, "Invalid AS number: %s\n", as);
+		return 0;
+	}
+
+	errno = 0;
+	parsed = strtoul(as + 2, &eoa, 10);
+	if (eoa && *eoa != '\0') {
 		sx_report(SX_ERROR, "Invalid symbol in AS number: '%c' in %s\n",
 		    *eoa, as);
 		return 0;
 	}
+	if (errno != 0 || parsed > UINT32_MAX) {
+		sx_report(SX_ERROR, "Invalid AS number: %s\n", as);
+		return 0;
+	}
+	asno = (uint32_t)parsed;
 
 	if (!expand_special_asn && (asno == 23456 || asno >= 4200000000ul
 	    || (asno >= 64496 && asno <= 65551))) {
@@ -764,10 +775,8 @@ have:
 				exit(1);
 			}
 
-			if ((recvbuffer = malloc(togot + 2)) == NULL)
+			if ((recvbuffer = calloc(1, togot + 2)) == NULL)
 				err(1, NULL);
-
-			memset(recvbuffer, 0, togot + 2);
 
 			if (!eon || *eon != '\n') {
 				sx_report(SX_ERROR,"A-code finished with wrong"
@@ -854,16 +863,22 @@ have3:
 			    strlen(recvbuffer), togot, req->request,
 			    off, response);
 
+			recvbuffer[togot] = '\0';
 			for (c = recvbuffer; c < recvbuffer + togot;) {
-				size_t spn=strcspn(c," \n");
-				if (spn)
-					c[spn] = 0;
-				if (c[0] == 0)
-					break;
-				if (!req->callback(c, b, req)) rval = 0;
-				c += spn + 1;
+				size_t spn = strcspn(c, " \n");
+
+				if (spn == 0) {
+					c++;
+					continue;
+				}
+				if (c + spn < recvbuffer + togot)
+					c[spn] = '\0';
+				if (req->callback && !req->callback(c, b, req))
+					rval = 0;
+				c += spn;
+				if (c < recvbuffer + togot)
+					c++;
 			}
-			assert(c == recvbuffer + togot);
 			memset(recvbuffer, 0, togot + 2);
 			free(recvbuffer);
 		} else if (response[0] == 'C') {
@@ -970,9 +985,9 @@ repeat:
 		}
 		togot = (long)len;
 
-		if (!(recvbuffer = malloc(togot + 2))) {
+		if ((recvbuffer = calloc(1, len + 2)) == NULL) {
 			sx_report(SX_FATAL, "Error allocating %lu bytes: %s\n",
-			    togot + 2, strerror(errno));
+			    len + 2, strerror(errno));
 		}
 
 		if (eon && *eon != '\n') {
@@ -1032,15 +1047,21 @@ have3:
 		    (unsigned long)strlen(recvbuffer), offset, recvbuffer, off,
 		    response);
 
+		recvbuffer[togot] = '\0';
 		for (c = recvbuffer; c < recvbuffer + togot;) {
 			size_t spn = strcspn(c, " \n");
-			if (spn)
-				c[spn] = 0;
-			if (c[0] == 0)
-				break;
-			if (callback)
-				if (!callback(c, b, req)) rval = 0;
-			c += spn + 1;
+
+			if (spn == 0) {
+				c++;
+				continue;
+			}
+			if (c + spn < recvbuffer + togot)
+				c[spn] = '\0';
+			if (callback && !callback(c, b, req))
+				rval = 0;
+			c += spn;
+			if (c < recvbuffer + togot)
+				c++;
 		}
 		memset(recvbuffer, 0, togot + 2);
 		free(recvbuffer);
