@@ -420,11 +420,16 @@ sx_prefix_snprintf_fmt(struct sx_prefix *p, FILE *f,
     unsigned int aggregateLow, unsigned int aggregateHi)
 {
 	const char		*c = format;
-	struct sx_prefix	*q = sx_prefix_alloc(NULL);
+	struct sx_prefix	 q = { 0 };
 	char			 prefix[128];
 
 	while (*c) {
 		if (*c == '%') {
+			if (*(c + 1) == '\0') {
+				sx_report(SX_ERROR,
+				    "Trailing '%%' in format string\n");
+				return;
+			}
 			switch (*(c + 1)) {
 			case 'r':
 			case 'n':
@@ -451,8 +456,8 @@ sx_prefix_snprintf_fmt(struct sx_prefix *p, FILE *f,
 				fprintf(f, "%s", name);
 				break;
 			case 'm':
-				sx_prefix_mask(p, q);
-				if (NULL != inet_ntop(p->family, &q->addr, prefix, sizeof(prefix))) {
+				sx_prefix_mask(p, &q);
+				if (NULL != inet_ntop(p->family, &q.addr, prefix, sizeof(prefix))) {
 					fprintf(f, "%s", prefix);
 				} else {
 					sx_report(SX_ERROR, "inet_ntop failed\n");
@@ -460,8 +465,8 @@ sx_prefix_snprintf_fmt(struct sx_prefix *p, FILE *f,
 				}
 				break;
 			case 'i':
-				sx_prefix_imask(p, q);
-				if (NULL != inet_ntop(p->family, &q->addr, prefix, sizeof(prefix))) {
+				sx_prefix_imask(p, &q);
+				if (NULL != inet_ntop(p->family, &q.addr, prefix, sizeof(prefix))) {
 					fprintf(f, "%s", prefix);
 				} else {
 					sx_report(SX_ERROR, "inet_ntop failed\n");
@@ -475,6 +480,10 @@ sx_prefix_snprintf_fmt(struct sx_prefix *p, FILE *f,
 			}
 			c += 2;
 		} else if (*c == '\\') {
+			if (*(c + 1) == '\0') {
+				fprintf(f, "\\");
+				break;
+			}
 			switch(*(c + 1)) {
 			case 'n':
 				fprintf(f, "\n");
